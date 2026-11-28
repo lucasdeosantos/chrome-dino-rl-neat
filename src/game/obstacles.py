@@ -1,12 +1,14 @@
-from math import ceil
-from .config import DEFAULT_SCENARIO, BIRD_MIN_SPEED, SCENARIO_4_MAX_SPEED, SCENARIO_4_ACCELERATION
-from .physics import SIMULATION_STEP_DURATION, DINO_X, DUCKING_WIDTH, WORLD_WIDTH
-from .hitbox import Rect, position_hitboxes, COLLISION_OFFSET_X, COLLISION_OFFSET_Y
+from math import floor
+from .physics import WORLD_WIDTH
+from .config import DEFAULT_SCENARIO, BIRD_MIN_SPEED
+from .hitbox import COLLISION_OFFSET_X, COLLISION_OFFSET_Y
+from .hitbox import Rect
+from .hitbox import translated_boxes
 from .utils import round_up
 
 
 BIRD_SPEED_OFFSET = 48.0
-SAFE_TRANSITION_TIME = 0.50
+GAP_COEFFICIENT = 0.6
 MAX_CACTUS_GROUP_SIZE = 3
 MAX_GAP_FACTOR = 1.5
 VARIANTS = {
@@ -15,6 +17,7 @@ VARIANTS = {
         'height': 35, 
         'positions': (105,),
         'group_speed': 240,
+        'min_gap': 120,
         'boxes': ((0, 7, 5, 27), (4, 0, 6, 34), (10, 4, 7, 14)),
     },
     'large': {
@@ -22,13 +25,15 @@ VARIANTS = {
         'height': 50, 
         'positions': (90,),
         'group_speed': 420,
+        'min_gap': 120,
         'boxes': ((0, 12, 7, 38), (8, 0, 7, 49), (13, 10, 10, 38)),
     },
     'bird': {
         'width': 46, 
         'height': 40, 
-        'positions': (100, 75, 50, 25),
-        'group_speed': 99999,
+        'positions': (100, 75, 50),
+        'group_speed': 999 * 60,
+        'min_gap': 150,
         'boxes': ((15, 15, 16, 5), (18, 21, 24, 6), (2, 14, 4, 3), (6, 10, 4, 7), (10, 8, 6, 9)),
     },
 }
@@ -43,6 +48,7 @@ class Obstacle:
         self.height = height
         self.gap = gap
         self.age_steps = age_steps
+        self.following_created = False
         self.count = 1
         self.speed_offset = 0.0
 
@@ -50,10 +56,10 @@ class Obstacle:
         return Rect(self.x, self.y, self.width, self.height)
 
     def get_collision_boxes(self):
-        return position_hitboxes(self.boxes, self.x + COLLISION_OFFSET_X, self.y + COLLISION_OFFSET_Y)
+        return translated_boxes(self.boxes, self.x + COLLISION_OFFSET_X, self.y + COLLISION_OFFSET_Y)
 
     def update(self, speed):
-        self.x -= (speed + self.speed_offset) * SIMULATION_STEP_DURATION
+        self.x -= floor(((speed + self.speed_offset) / 60 * 60 / 1000) * (1000 / 60))
         self.age_steps += 1
 
 
@@ -114,92 +120,64 @@ class ObstacleGenerator:
         self.scenario = scenario
         self.next_id = 0
         self.history = []
-        self.pending = None
-        self.previous = None
+
+    def random_int(self, low, high):
+        return floor(self.rng.random() * (high - low + 1)) + low
 
     def create(self, speed):
-        candidates = []
+        candidates = [v for v in VARIANTS if ('bird' if v == 'bird' else 'cactus') in self.types]
+        
+        eligible = [v for v in candidates if v != 'bird' or self.scenario != 4 or speed >= BIRD_MIN_SPEED]
+        if not eligible:
+            return None
 
-        if 'cactus' in self.types:
-            candidates += ['small', 'large']
+        while True:
+            variant = candidates[self.random_int(0, len(candidates) - 1)]
+            duplicate = len(eligible) > 1 and self.history[-2:] == [variant, variant]
+            if variant in eligible and not duplicate:
+                break
         
-        if 'bird' in self.types and (self.scenario != 4 or speed >= BIRD_MIN_SPEED):
-            candidates.append('bird')
-
-        choices = []
-        for variant in candidates:
-            if self.history[-2:] != [variant, variant]:
-                choices.append(variant)
-        
-        if not choices:
-            choices = candidates
-        
-        variant = self.rng.choice(choices)
         data = VARIANTS[variant]
-        width = data['width']
-        heights = data['positions']
-        multiple_speed = data['group_speed']
         
-        count = 1
-        if speed >= multiple_speed:
-            count = self.rng.randint(1, MAX_CACTUS_GROUP_SIZE)
+        count = self.random_int(1, MAX_CACTUS_GROUP_SIZE)
+        if count > 1 and speed < data['group_speed']:
+            count = 1
         
+        y = data['positions'][0]
         offset = 0.0
-        if variant == 'bird':
-            offset = self.rng.choice((-BIRD_SPEED_OFFSET, BIRD_SPEED_OFFSET))
         
-        y = self.rng.choice(heights)
         if variant == 'bird':
-            obstacle = Bird(self.next_id, WORLD_WIDTH + width, y, offset)
+            y = data['positions'][self.random_int(0, len(data['positions']) - 1)]
+            offset = BIRD_SPEED_OFFSET if self.rng.random() > 0.5 else -BIRD_SPEED_OFFSET
+            obstacle = Bird(self.next_id, WORLD_WIDTH + data['width'], y, offset)
         else:
-            obstacle = Cactus(self.next_id, variant, WORLD_WIDTH + width, y, count)
+            obstacle = Cactus(self.next_id, variant, WORLD_WIDTH + data['width'], y, count)
         
+        obstacle.gap = self.choose_gap(obstacle, speed)
         return obstacle
 
-    def choose_gap(self, previous, following, speed):
-        safe = self.safety_gap(previous, following, speed)
+    def choose_gap(self, obstacle, speed):
         if self.config.gap_min is not None:
-            low = max(safe, self.config.gap_min)
-            high = max(low, self.config.gap_max)
+            low, high = self.config.gap_min, self.config.gap_max
         else:
-            low = safe
+            low = round_up(obstacle.width * (speed / 60) + VARIANTS[obstacle.variant]['min_gap'] * GAP_COEFFICIENT)
             high = round_up(low * MAX_GAP_FACTOR)
         
-        return self.rng.randint(low, high)
-
-    def safety_gap(self, previous, following, speed):
-        travel_time = (following.x + following.width - DINO_X) / (speed - BIRD_SPEED_OFFSET)
-        future_speed = speed
-        
-        if self.scenario == 4:
-            future_speed = min(SCENARIO_4_MAX_SPEED, speed + SCENARIO_4_ACCELERATION * travel_time)
-        
-        speed_difference = max(0, following.speed_offset - previous.speed_offset)
-        closing_distance = speed_difference * travel_time
-        jump_distance = (future_speed + max(0, following.speed_offset)) * SAFE_TRANSITION_TIME
-        dinosaur_width = DUCKING_WIDTH
-        return ceil(jump_distance + dinosaur_width + closing_distance)
+        return self.random_int(low, high)
 
     def advance(self, obstacles, speed):
-        if self.pending is None:
-            self.pending = self.create(speed)
-            if self.pending is not None and self.previous is not None:
-                self.previous.gap = self.choose_gap(self.previous, self.pending, speed)
-        
-        if self.pending is None:
-            return []
-        
-        if self.previous is not None:
-            if self.previous not in obstacles:
-                self.previous.update(speed)
-            
-            gap = max(self.previous.gap, self.safety_gap(self.previous, self.pending, speed))
-            if self.previous.get_hitbox().right + gap >= self.pending.x:
+        if obstacles:
+            last = obstacles[-1]
+            if (last.following_created or last.x + last.width <= 0 or last.x + last.width + last.gap >= WORLD_WIDTH):
                 return []
         
-        result = self.pending
-        self.pending = None
-        self.previous = result
+        obstacle = self.create(speed)
+        if obstacle is None:
+            return []
+        
+        if obstacles:
+            obstacles[-1].following_created = True
+        
         self.next_id += 1
-        self.history = (self.history + [result.variant])[-2:]
-        return [result]
+        self.history = (self.history + [obstacle.variant])[-2:]
+        return [obstacle]

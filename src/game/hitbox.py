@@ -29,7 +29,7 @@ class Rect:
         }
 
 
-def position_hitboxes(layout, x, y):
+def translated_boxes(layout, x, y):
     boxes = []
     for dx, dy, width, height in layout:
         boxes.append(Rect(x + dx, y + dy, width, height))

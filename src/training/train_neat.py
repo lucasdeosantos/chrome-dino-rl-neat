@@ -2,12 +2,12 @@ import neat
 import pickle
 from copy import deepcopy
 from shutil import copyfile
-from ..utils import write_json
+from .env import DinoEnv
+from .renderer import TrainingRenderer, StopRendering
 from .checkpoints import read_checkpoint, save_checkpoint, restore_records
 from .agents import act, neat_network, save_neat
-from .env import DinoEnv
 from .evaluation import evaluate
-from .renderer import TrainingRenderer, StopRendering
+from ..utils import write_json
 
 
 def load_neat_config(path):

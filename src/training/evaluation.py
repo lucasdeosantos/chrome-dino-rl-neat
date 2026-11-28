@@ -1,9 +1,9 @@
 import os
 from pathlib import Path
 from statistics import mean, median
-from ..utils import write_json
-from .agents import act
 from .env import DinoEnv
+from .agents import act
+from ..utils import write_json
 
 
 ROOT = Path(__file__).resolve().parents[2]

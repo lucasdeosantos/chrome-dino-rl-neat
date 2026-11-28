@@ -2,10 +2,10 @@ import gymnasium as gym
 import torch
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.monitor import Monitor
-from .agents import rl_class
 from .env import DinoEnv
-from .checkpoints import checkpoint_folder, read_checkpoint, save_checkpoint, restore_records
 from .renderer import TrainingRenderer, StopRendering
+from .checkpoints import checkpoint_folder, read_checkpoint, save_checkpoint, restore_records
+from .agents import rl_class
 from .agents import load_agent
 from ..utils import write_json
 

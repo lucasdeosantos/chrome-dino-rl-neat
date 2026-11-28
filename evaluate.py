@@ -4,8 +4,10 @@ import traceback
 from pathlib import Path
 from src.game.config import SCENARIOS
 from src.training.config import MAX_STEPS, TEST_SEEDS
-from src.training.agents import AGENTS, load_agent
-from src.training.renderer import TrainingRenderer, RENDER_SPEEDS
+from src.training.agents import AGENTS
+from src.training.renderer import RENDER_SPEEDS
+from src.training.renderer import TrainingRenderer
+from src.training.agents import load_agent
 from src.training.evaluation import evaluate, save_evaluation
 from src.logs import start_log, finish_log
 

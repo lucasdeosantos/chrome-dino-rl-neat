@@ -1,12 +1,12 @@
 import gymnasium as gym
 import numpy as np
 from gymnasium import spaces
-from ..game.game import DinoGame
 from ..game.physics import DINO_X, GROUND_Y
 from ..game.config import DEFAULT_SCENARIO, NUM_ACTIONS
 from .config import OBSERVATION_SIZE, VISIBLE_OBSTACLES, OBSTACLE_FEATURE
 from .config import HEIGHT_SCALE, WIDTH_SCALE, DISTANCE_SCALE, VERTICAL_SPEED_SCALE, HORIZONTAL_SPEED_SCALE
 from .rewards import RewardCalculator
+from ..game.game import DinoGame
 
 
 class DinoEnv(gym.Env):
@@ -71,7 +71,8 @@ class DinoEnv(gym.Env):
                 obstacle.speed_offset / HORIZONTAL_SPEED_SCALE,
                 float(obstacle.variant == 'bird'),
             ])
-        
+
+        values.extend([dino.previous_action / 2, float(dino.reached_min_height), float(dino.speed_drop)])
         return np.array(values, dtype=np.float32)
 
     def get_info(self, reached_limit):

@@ -1,11 +1,11 @@
 import argparse
 from pathlib import Path
 import pygame
-from src.game.game import DinoGame
-from src.game.renderer import Renderer
 from src.game.config import SCENARIOS, DEFAULT_SCENARIO
-from src.game.physics import SIMULATION_STEP_DURATION
 from src.game.config import RUN, JUMP, DUCK, RENDER_FPS
+from src.game.physics import SIMULATION_STEP_DURATION
+from src.game.renderer import Renderer
+from src.game.game import DinoGame
 
 
 def main():

@@ -25,16 +25,22 @@ def parse_args(argv=None):
     parser.add_argument('--render', nargs='?', const='8x', choices=RENDER_SPEEDS)
     parser.add_argument('--max-steps', type=int, default=config.MAX_STEPS)
     parser.add_argument('--stop-at-max-steps', action='store_true', help='Stop when reaches max-steps, NEAT finishes the generation.')
-    parser.add_argument('--timesteps', type=int, default=config.TIMESTEPS)
-    parser.add_argument('--reward', choices=REWARDS, default='r1')
-    parser.add_argument('--generations', type=int, default=config.GENERATIONS)
-    parser.add_argument('--population', type=int, default=config.POPULATION)
     
+    rl = parser.add_argument_group('DQN / PPO only')
+    rl.add_argument('--timesteps', type=int, default=config.TIMESTEPS)
+    rl.add_argument('--reward', choices=REWARDS, default='r1')
+
+    neat = parser.add_argument_group('NEAT only')
+    neat.add_argument('--generations', type=int, default=config.GENERATIONS)
+    neat.add_argument('--population', type=int, default=config.POPULATION)
+
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--resume', type=Path, metavar='FOLDER', help='Continue from the last consistent training checkpoint.')
     mode.add_argument('--pretrained', type=Path, metavar='MODEL', help='Start a new run from a model of the same algorithm.')
     
     args = parser.parse_args(argv)
+    supplied = argv if argv is not None else sys.argv[1:]
+    options = {item.split('=')[0] for item in supplied if item.startswith('--')}
     
     args.rollout_steps = config.ROLLOUT_STEPS
     args.batch_size = config.BATCH_SIZE
@@ -45,11 +51,11 @@ def parse_args(argv=None):
     args.checkpoint_every = config.CHECKPOINT_EVERY
 
     if args.resume is not None:
-        supplied = argv if argv is not None else sys.argv[1:]
-        options = {item.split('=')[0] for item in supplied if item.startswith('--')}
-        
         if options - {'--resume', '--render'}:
             parser.error('--resume keeps the original settings, only --render may be supplied with it.')
+
+        if not args.resume.is_dir():
+            parser.error('Resume folder not found.')
         
         resume_settings(args)
         return args
@@ -62,7 +68,32 @@ def parse_args(argv=None):
 
     if args.scenario is None:
         parser.error('Specify --scenario to start a new training run.')
+
+    if args.max_steps <= 0:
+        parser.error('--max-steps must be positive.')
+
+    if args.seed < 0:
+        parser.error('--seed must be non-negative.')
+
+    if args.agent in ('dqn', 'ppo'):
+            invalid = options & {'--generations', '--population'}
+            if invalid:
+                parser.error(f'{", ".join(sorted(invalid))} only allowed with NEAT.')
+
+            if args.timesteps <= 0:
+                parser.error('--timesteps must be positive.')
     
+    elif args.agent == 'neat':
+        invalid = options & {'--timesteps', '--reward'}
+        if invalid:
+            parser.error(f'{", ".join(sorted(invalid))} only allowed with DQN/PPO.')
+
+        if args.generations <= 0:
+            parser.error('--generations must be positive.')
+
+        if args.population < 2:
+            parser.error('--population must be at least 2.')
+
     if args.pretrained is not None:
         if not args.pretrained.is_file():
             parser.error('Pretrained model not found.')
@@ -70,16 +101,6 @@ def parse_args(argv=None):
         source = args.pretrained.parent
         if (source / 'run.json').exists() and read_json(source / 'run.json')['agent'] != args.agent:
             parser.error('--pretrained must use the same algorithm as --agent.')
-    
-    for name in ('max_steps', 'timesteps', 'generations'):
-        if getattr(args, name) <= 0:
-            parser.error(f'--{name.replace("_", "-")} must be positive.')
-
-    if args.seed < 0:
-        parser.error('--seed must be non-negative.')
-
-    if args.population < 2:
-        parser.error('--population must be at least 2.')
 
     return args
 

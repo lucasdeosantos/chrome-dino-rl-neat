@@ -1,4 +1,5 @@
 from pathlib import Path
+from random import Random
 import pygame
 from .physics import SIMULATION_STEP_DURATION, DINO_X, STANDING_HEIGHT, WORLD_WIDTH, WORLD_HEIGHT
 
@@ -156,7 +157,8 @@ class Renderer:
         
         if opponent is not None and opponent['scene']['steps'] > state['scene']['steps']:
             world = opponent
-        
+
+        self.draw_night(world)
         finished = state['terminated'] and (opponent is None or opponent['terminated'])
 
         for start, y in ((300, 25), (650, 45)):
@@ -240,7 +242,39 @@ class Renderer:
             self.text('SPACE / ENTER to restart', (550, 505), centered=True)
         
         self.play_events(state)
+
+        if world['scene'].get('night', False):
+            inverted = pygame.Surface(self.screen.get_size())
+            inverted.fill((255, 255, 255))
+            inverted.blit(self.screen, (0, 0), special_flags=pygame.BLEND_RGB_SUB)
+            self.screen.blit(inverted, (0, 0))
+
         pygame.display.flip()
+
+    def draw_night(self, state):
+        scene = state['scene']
+        
+        opacity = min(1.0, scene.get('night_opacity', 0))
+        if opacity <= 0:
+            return
+        
+        layer = pygame.Surface((WORLD_WIDTH, WORLD_HEIGHT), pygame.SRCALPHA)
+        phase = scene['night_phase']
+        motion = scene['night_motion']
+        phases = (140, 120, 100, 60, 40, 20, 0)
+        width = 40 if phase == 3 else 20
+        x = (550 - motion * .25 + 20) % (WORLD_WIDTH + 20) - 20
+        layer.blit(self.sheet, (round(x), 30), (484 + phases[phase], 2, width, 40))
+
+        rng = Random(state['seed'] + phase)
+        for i in range(2):
+            start = rng.randint(300 * i, 300 * (i + 1))
+            y = rng.randint(0, 70)
+            x = (start - motion * .3 + 20) % (WORLD_WIDTH + 20) - 20
+            layer.blit(self.sheet, (round(x), y), (645, 2 + 9 * i, 9, 9))
+        
+        layer.set_alpha(round(opacity * 255))
+        self.scene.blit(layer, (0, 0))
 
     def close(self):
         pygame.quit()

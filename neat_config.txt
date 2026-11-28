@@ -3,7 +3,7 @@ fitness_criterion     = max
 fitness_threshold     = 500
 # The fitness threshold is ignored. train.py completes the generation budget.
 no_fitness_termination = True
-pop_size              = 100
+pop_size              = 150
 reset_on_extinction   = False
 
 [DefaultGenome]
@@ -56,7 +56,7 @@ node_delete_prob        = 0.2
 
 # network parameters
 num_hidden              = 0
-num_inputs              = 19
+num_inputs              = 22
 num_outputs             = 3
 
 # node response options

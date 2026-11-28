@@ -1,6 +1,6 @@
 from ..game.config import JUMP, DUCK
-from ..game.dinosaur import Dinosaur
 from ..game.physics import DINO_X
+from ..game.dinosaur import Dinosaur
 
 
 REWARDS = {
