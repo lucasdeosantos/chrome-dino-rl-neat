@@ -63,19 +63,19 @@ class Dinosaur:
             elif self.previous_action == DUCK:
                 self.speed_drop = False
                 self.ducking = False
-            
-            if action == JUMP and not self.jumping and not self.ducking:
-                self._velocity_frame = JUMP_INITIAL_VELOCITY_PER_STEP - speed / SIMULATION_STEPS_PER_SECOND / 10
-                self.jumping = True
-                self.reached_min_height = False
-                self.speed_drop = False
-            elif action == DUCK:
-                if self.jumping:
-                    self.speed_drop = True
-                    self._velocity_frame = 1
-                else:
-                    self.ducking = True
-        
+
+            if action == DUCK and self.jumping:
+                self.speed_drop = True
+                self._velocity_frame = 1
+
+        if action == JUMP and not self.jumping and not self.ducking:
+            self._velocity_frame = JUMP_INITIAL_VELOCITY_PER_STEP - speed / SIMULATION_STEPS_PER_SECOND / 10
+            self.jumping = True
+            self.reached_min_height = False
+            self.speed_drop = False
+        elif action == DUCK and not self.jumping and not self.ducking:
+            self.ducking = True
+
         self.previous_action = action
         
         if self.jumping:
