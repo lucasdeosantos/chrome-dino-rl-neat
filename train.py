@@ -22,7 +22,7 @@ def parse_args(argv=None):
     parser.add_argument('--output', type=Path)
     parser.add_argument('--scenario', type=int, choices=SCENARIOS)
     parser.add_argument('--seed', type=int, default=config.SEED)
-    parser.add_argument('--render', nargs='?', const='8x', choices=RENDER_SPEEDS)
+    parser.add_argument('--render', nargs='?', const='2x', choices=RENDER_SPEEDS)
     parser.add_argument('--max-steps', type=int, default=config.MAX_STEPS)
     parser.add_argument('--stop-at-max-steps', action='store_true', help='Stop when reaches max-steps, NEAT finishes the generation.')
     

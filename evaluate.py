@@ -17,7 +17,7 @@ def main():
     parser.add_argument('--agent', choices=AGENTS, required=True)
     parser.add_argument('--model', type=Path, required=True)
     parser.add_argument('--scenario', type=int, choices=SCENARIOS, required=True)
-    parser.add_argument('--render', nargs='?', const='8x', choices=RENDER_SPEEDS)
+    parser.add_argument('--render', nargs='?', const='2x', choices=RENDER_SPEEDS)
     parser.add_argument('--max-steps', type=int, default=MAX_STEPS)
     
     args = parser.parse_args()

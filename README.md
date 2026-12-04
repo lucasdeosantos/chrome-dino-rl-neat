@@ -126,13 +126,13 @@ python train.py --agent neat --scenario 1 --output models/neat-new-model
 | `--seed N` | Semente aleatória do algoritmo (padrão: 42) |
 | `--timesteps N` | Passos do PPO/DQN (padrão: 10 milhões) |
 | `--reward [r1..r9]` | Função de recompensa do PPO/DQN (padrão: r1) |
-| `--generations N` | Gerações do NEAT (padrão: 50) |
+| `--generations N` | Gerações do NEAT (padrão: 100) |
 | `--population N` | Tamanho da população do NEAT (padrão: 150) |
 | `--max-steps N` | Limite de passos por partida (padrão: 36 mil passos = 10 minutos simulados) |
 | `--stop-at-max-steps` | Encerra o treino quando um modelo atinge o limite definido em --max-steps. No NEAT, conclui a geração antes de encerrar |
 | `--resume PASTA` | Continua um treino interrompido com os mesmos parâmetros |
 | `--pretrained PASTA` | Novo treino a partir de um modelo do mesmo algoritmo, exige uma nova pasta de saída |
-| `--render [normal\|2x\|4x\|8x]` | Visualização gráfica do treino (velocidade padrão: 8x) |
+| `--render [normal\|2x\|4x\|8x]` | Visualização gráfica do treino (velocidade padrão: 2x) |
  
 Hiperparâmetros do RL ficam em `src/training/config.py`, a configuração do NEAT fica em `neat_config.txt`.
  
@@ -167,7 +167,7 @@ python train.py --agent dqn --pretrained models/dqn/s2/seed42/best.zip --scenari
  
 ```bash
 python evaluate.py --agent ppo  --model models/ppo-new-model/best.zip --scenario 1
-python evaluate.py --agent neat --model models/neat-new-model/best.pkl --scenario 1 --render 2x
+python evaluate.py --agent neat --model models/neat-new-model/best.pkl --scenario 1 --render 4x
 ```
  
 | Opção | Descrição |
@@ -175,8 +175,8 @@ python evaluate.py --agent neat --model models/neat-new-model/best.pkl --scenari
 | `--agent [ppo, dqn, neat]` | Algoritmo do modelo |
 | `--scenario [1, 2, 3, 4]` | Cenário |
 | `--model ARQUIVO` | Modelo (`best.zip`/`best.pkl` ou `last.zip`/`last.pkl`) |
-| `--max-steps` | Limite de passos por partida (padrão: 36000 = 10 min simulados) |
-| `--render [normal\|2x\|4x\|8x]` | Visualização gráfica da avaliação |
+| `--max-steps` | Limite de passos por partida (padrão: 36 mil passos = 10 minutos simulados) |
+| `--render [normal\|2x\|4x\|8x]` | Visualização gráfica da avaliação (velocidade padrão: 2x) |
  
 ## Experimentos
  
