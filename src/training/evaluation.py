@@ -49,14 +49,8 @@ def evaluate(kind, model, scenario, max_steps, seeds, progress=False, viewer=Non
 
 
 def evaluation_directory(model_path):
-    folder = Path(model_path).resolve().parent
-    
-    try:
-        relative = folder.relative_to(ROOT / 'models')
-    except ValueError:
-        relative = Path('external') / folder.name / Path(model_path).stem
-    
-    return ROOT / 'results' / 'evaluation' / relative
+    model_path = Path(model_path).resolve()
+    return model_path.parent / 'evaluation' / model_path.stem
 
 
 def save_evaluation(agent, model_path, scenario, max_steps, seeds, result):

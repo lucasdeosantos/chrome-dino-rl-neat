@@ -205,6 +205,7 @@ In each model folder:
 | `checkpoint/` | Snapshots used by `--resume` |
 | `replay_buffer.pkl` | RL checkpoints |
 | `neat-checkpoint-*` | NEAT checkpoints |
+| `evaluation/<model>/` | Evaluation of a model file (e.g. `evaluation/best/` for `best.pkl`): `evaluation_result.json` (summary) and `evaluation_episodes.json` (each map) |
 
 ### Logs
 
