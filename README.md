@@ -1,213 +1,215 @@
-# Chrome Dino: Treinamento e Avaliação de agentes com RL e NEAT
- 
-Uma adaptação do jogo do dinossauro do Chrome para treinar e avaliar agentes com PPO, DQN e NEAT. A mecânica do jogo reproduz o código original em JavaScript, incluindo o salto variável, a descida rápida, a geração dos obstáculos e a detecção de colisão.
- 
-## Instalação
- 
+# Chrome Dino: Training and Evaluating Agents with RL and NEAT
+
+An adaptation of the Chrome dinosaur game for training and evaluating agents with PPO, DQN and NEAT. The game mechanics reproduce the original JavaScript code, including the variable jump, fast drop, obstacle generation and collision detection.
+
+## Installation
+
 ```bash
 git clone https://github.com/lucasdeosantos/chrome-dino-rl-neat.git
 cd chrome-dino-rl-neat
- 
+
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
- 
-## Jogar
- 
+
+## Playing
+
 ```bash
 python play.py
 python play.py --scenario 2
 python play.py --versus models/neat/s3/best.pkl --scenario 3
 ```
- 
-| Opção | Descrição |
+
+| Option | Description |
 |---|---|
-| `--scenario [1, 2, 3, 4]` | Cenário (padrão: 4) |
-| `--versus ARQUIVO`, `--vs ARQUIVO` | Joga contra um agente |
- 
-### Cenários
- 
-| Cenário | Obstáculos | Velocidade |
+| `--scenario [1, 2, 3, 4]` | Scenario (default: 4) |
+| `--versus FILE`, `--vs FILE` | Play against an agent |
+
+### Scenarios
+
+| Scenario | Obstacles | Speed |
 |---|---|---|
-| 1 | Apenas cactos | 360 px/s |
-| 2 | Apenas pterodáctilos | 360 px/s |
-| 3 | Cactos e pterodáctilos | 360 px/s |
-| 4 | Cactos e pterodáctilos (a partir de 510 px/s) | Cresce de 360 até 780 px/s |
- 
-O cenário 4 corresponde ao jogo original. Nos cenários 2 e 3, os pterodáctilos aparecem desde o início da partida.
- 
-Os cactos podem ser pequenos ou grandes e aparecem em grupos de 1 a 3 unidades (os grupos de cactos grandes só a partir de 420 px/s). Os pterodáctilos surgem em três alturas (y = 100, 75 ou 50), todas com a mesma probabilidade.
- 
-### Controles
- 
-| Tecla | Efeito |
+| 1 | Cacti only | 360 px/s |
+| 2 | Pterodactyls only | 360 px/s |
+| 3 | Cacti and pterodactyls | 360 px/s |
+| 4 | Cacti and pterodactyls (from 510 px/s) | Increases from 360 to 780 px/s |
+
+Scenario 4 corresponds to the original game. In scenarios 2 and 3, pterodactyls appear from the start of the game.
+
+Cacti can be small or large and appear in groups of 1 to 3 (groups of large cacti only from 420 px/s). Pterodactyls appear at three heights (y = 100, 75 or 50), all with the same probability.
+
+### Controls
+
+| Key | Effect |
 |---|---|
-| Cima / Espaço | Pular (soltar mais cedo encurta o salto) |
-| Baixo | Agachar no chão ou acelerar a queda no ar |
-| Enter / Espaço | Iniciar / Reiniciar |
-| Esc | Sair |
- 
-## Ambiente de treinamento
- 
-O ambiente segue a interface do Gymnasium e avança em passos fixos de 1/60 s. Cada ação indica a tecla pressionada no passo:
- 
-| Valor | Ação |
+| Up / Space | Jump (releasing early shortens the jump) |
+| Down | Duck on the ground or speed up the fall in the air |
+| Enter / Space | Start / Restart |
+| Esc | Quit |
+
+## Training environment
+
+The environment follows the Gymnasium interface and advances in fixed steps of 1/60 s. Each action indicates the key held during the step:
+
+| Value | Action |
 |---|---|
-| 0 | Correr (nenhuma tecla) |
-| 1 | Pular (tecla de salto pressionada) |
-| 2 | Agachar (seta para baixo pressionada) |
- 
-Mudar de ação equivale a soltar uma tecla e pressionar outra. Assim, soltar o salto depois da altura mínima encurta o pulo, e agachar no ar ativa a descida rápida. Manter uma ação equivale a manter a tecla pressionada: segurar o pulo faz o dinossauro pular de novo ao aterrissar, e segurar agachar o mantém agachado ao tocar o chão.
- 
-### Estrutura da observação
- 
-A observação é um vetor de **22 números**, composto pelo estado do dinossauro, pela velocidade do cenário, pelos dois próximos obstáculos e pelo estado do salto.
- 
-| Índice | Informação / Escala |
+| 0 | Run (no key) |
+| 1 | Jump (jump key held) |
+| 2 | Duck (down arrow held) |
+
+Changing the action is equivalent to releasing one key and pressing another. Releasing the jump after the minimum height therefore shortens the jump, and ducking in the air triggers the fast drop. Keeping the same action is equivalent to holding the key: holding jump makes the dinosaur jump again on landing, and holding duck keeps it ducked when it touches the ground.
+
+### Observation structure
+
+The observation is a vector of **22 numbers**, made up of the dinosaur's state, the game speed, the next two obstacles and the jump state.
+
+| Index | Information / Scale |
 |---|---|
-| 0 | Altura do dinossauro acima do chão / 150 |
-| 1 | Velocidade vertical / 1000 |
-| 2 | Está no chão? (0 ou 1) |
-| 3 | Está agachado? (0 ou 1) |
-| 4 | Velocidade do cenário / 780 |
-| 5–11 | Primeiro obstáculo |
-| 12–18 | Segundo obstáculo |
-| 19 | Ação anterior / 2 |
-| 20 | Atingiu a altura mínima do salto? (0 ou 1) |
-| 21 | Está em descida rápida? (0 ou 1) |
- 
-A velocidade vertical é negativa enquanto o dinossauro sobe. Os índices 19 a 21 são necessários porque, com o salto variável, o efeito de uma ação depende da ação anterior.
- 
-### Informações de cada obstáculo
- 
-Cada obstáculo ocupa um bloco com a seguinte estrutura:
- 
-| Posição no bloco | Informação / Escala |
+| 0 | Dinosaur height above the ground / 150 |
+| 1 | Vertical velocity / 1000 |
+| 2 | On the ground? (0 or 1) |
+| 3 | Ducking? (0 or 1) |
+| 4 | Game speed / 780 |
+| 5–11 | First obstacle |
+| 12–18 | Second obstacle |
+| 19 | Previous action / 2 |
+| 20 | Reached the minimum jump height? (0 or 1) |
+| 21 | In fast drop? (0 or 1) |
+
+The vertical velocity is negative while the dinosaur is rising. Indices 19 to 21 are needed because, with the variable jump, the effect of an action depends on the previous action.
+
+### Obstacle information
+
+Each obstacle occupies a block with the following structure:
+
+| Position in block | Information / Scale |
 |---|---|
-| 0 | Existe? (0 ou 1) |
-| 1 | Distância horizontal em relação ao dinossauro / 600 |
-| 2 | Coordenada vertical do topo / 150 |
-| 3 | Largura / 100 |
-| 4 | Altura / 150 |
-| 5 | Velocidade relativa / 780 |
-| 6 | É pterodáctilo? (0 ou 1) |
- 
-## Treino e Avaliação
- 
-O treinamento e a avaliação utilizam mapas diferentes, definidos por sementes aleatórias:
- 
-| Etapa | Sementes | O que faz |
+| 0 | Exists? (0 or 1) |
+| 1 | Horizontal distance from the dinosaur / 600 |
+| 2 | Vertical coordinate of the top / 150 |
+| 3 | Width / 100 |
+| 4 | Height / 150 |
+| 5 | Relative speed / 780 |
+| 6 | Is a pterodactyl? (0 or 1) |
+
+## Training and Evaluation
+
+Training and evaluation use different maps, defined by random seeds:
+
+| Stage | Seeds | What it does |
 |---|---|---|
-| Treino | 101 em diante | PPO/DQN trocam de mapa a cada partida, NEAT usa um mapa por geração |
-| Avaliação | 1–100 | Avaliação final, sem aprendizado nem exploração |
- 
-Cada partida termina por colisão ou ao atingir o limite de passos.
- 
-### Escolha do melhor modelo
- 
-O melhor modelo (`best.zip`/`best.pkl`) é o de maior pontuação no treino. Se mais de um modelo atingir a pontuação máxima, o mais recente vira o melhor.
- 
-No PPO e no DQN, `last.zip` guarda a rede ao final do treinamento. No NEAT, `last.pkl` guarda o melhor indivíduo da última geração.
- 
-## Treino (`train.py`)
- 
+| Training | 101 onwards | PPO/DQN switch maps every game, NEAT uses one map per generation |
+| Evaluation | 1–100 | Final evaluation, without learning or exploration |
+
+Each game ends on a collision or when the step limit is reached.
+
+### Choosing the best model
+
+The best model (`best.zip`/`best.pkl`) is the one with the highest score during training. If more than one model reaches the maximum score, the most recent one becomes the best.
+
+For PPO and DQN, `last.zip` stores the network at the end of training. For NEAT, `last.pkl` stores the best individual of the last generation.
+
+## Training (`train.py`)
+
 ```bash
 python train.py --agent ppo  --scenario 1 --output models/ppo-new-model
 python train.py --agent dqn  --scenario 1 --output models/dqn-new-model
 python train.py --agent neat --scenario 1 --output models/neat-new-model
 ```
- 
-| Opção | Descrição |
+
+| Option | Description |
 |---|---|
-| `--agent [ppo, dqn, neat]` | Algoritmo do modelo |
-| `--scenario [1, 2, 3, 4]` | Cenário |
-| `--output PASTA` | Pasta de saída do modelo |
-| `--seed N` | Semente aleatória do algoritmo (padrão: 42) |
-| `--timesteps N` | Passos do PPO/DQN (padrão: 10 milhões) |
-| `--reward [r1..r9]` | Função de recompensa do PPO/DQN (padrão: r1) |
-| `--generations N` | Gerações do NEAT (padrão: 100) |
-| `--population N` | Tamanho da população do NEAT (padrão: 150) |
-| `--max-steps N` | Limite de passos por partida (padrão: 36 mil passos = 10 minutos simulados) |
-| `--stop-at-max-steps` | Encerra o treino quando um modelo atinge o limite definido em --max-steps. No NEAT, conclui a geração antes de encerrar |
-| `--resume PASTA` | Continua um treino interrompido com os mesmos parâmetros |
-| `--pretrained PASTA` | Novo treino a partir de um modelo do mesmo algoritmo, exige uma nova pasta de saída |
-| `--render [normal\|2x\|4x\|8x]` | Visualização gráfica do treino (velocidade padrão: 2x) |
- 
-Hiperparâmetros do RL ficam em `src/training/config.py`, a configuração do NEAT fica em `neat_config.txt`.
- 
-### Funções de Recompensa
- 
-As funções de recompensa são definidas em `src/training/rewards.py`. O NEAT usa a pontuação da partida como *fitness* e não é afetado por `--reward`.
- 
-Todas as funções dão +0,1 a cada passo sobrevivido. A partir de `r2`, a colisão vale −5, e cada função acrescenta termos diferentes:
- 
-| Função | Termos adicionais |
+| `--agent [ppo, dqn, neat]` | Model algorithm |
+| `--scenario [1, 2, 3, 4]` | Scenario |
+| `--output FOLDER` | Model output folder |
+| `--seed N` | Algorithm random seed (default: 42) |
+| `--timesteps N` | PPO/DQN steps (default: 10 million) |
+| `--reward [r1..r9]` | PPO/DQN reward function (default: r1) |
+| `--generations N` | NEAT generations (default: 100) |
+| `--population N` | NEAT population size (default: 150) |
+| `--max-steps N` | Step limit per game (default: 36 thousand steps = 10 simulated minutes) |
+| `--stop-at-max-steps` | Stops training when a model reaches the limit set by --max-steps. For NEAT, the current generation is completed before stopping |
+| `--resume FOLDER` | Resumes an interrupted training run with the same parameters |
+| `--pretrained FOLDER` | New training run starting from a model of the same algorithm, requires a new output folder |
+| `--render [normal\|2x\|4x\|8x]` | Graphical display of training (default speed: 2x) |
+
+RL hyperparameters are in `src/training/config.py`, and the NEAT configuration is in `neat_config.txt`.
+
+### Reward Functions
+
+The reward functions are defined in `src/training/rewards.py`. NEAT uses the game score as *fitness* and is not affected by `--reward`.
+
+All functions give +0.1 for each step survived. From `r2` onwards, a collision is worth −5, and each function adds different terms:
+
+| Function | Additional terms |
 |---|---|
-| `r1` | Apenas +0,1 por passo, sem penalidade de colisão |
-| `r2` | Colisão: −5 |
-| `r3` | `r2` + obstáculo ultrapassado: +1 |
-| `r4` | `r3` + cada passo pulando ou agachando: −0,01 |
-| `r5` | `r2` + cada passo pulando ou agachando: −0,01 |
-| `r6` | `r2` + cada passo pulando: −0,01 |
-| `r7` | `r2` + pterodáctilo evitado agachando: +1 |
-| `r8` | `r7` + salto desnecessário: −0,05 |
-| `r9` | `r7` + obstáculo evitado pulando: +0,5 |
- 
-### Retomada e pré-treinamento
- 
+| `r1` | Only +0.1 per step, no collision penalty |
+| `r2` | Collision: −5 |
+| `r3` | `r2` + obstacle passed: +1 |
+| `r4` | `r3` + each step jumping or ducking: −0.01 |
+| `r5` | `r2` + each step jumping or ducking: −0.01 |
+| `r6` | `r2` + each step jumping: −0.01 |
+| `r7` | `r2` + pterodactyl avoided by ducking: +1 |
+| `r8` | `r7` + unnecessary jump: −0.05 |
+| `r9` | `r7` + obstacle avoided by jumping: +0.5 |
+
+### Resuming and pretraining
+
 ```bash
 python train.py --resume models/dqn/s2/seed42
 python train.py --agent dqn --pretrained models/dqn/s2/seed42/best.zip --scenario 4 --timesteps 1000000 --output models/dqn/s4/from-s2
 ```
- 
-- **Retomada** (`--resume`): permite continuar um treinamento interrompido a partir do checkpoint.
-- **Pré-treinamento** (`--pretrained`): permite utilizar um modelo previamente treinado como ponto de partida para o treinamento em outro cenário.
-## Avaliação (`evaluate.py`)
- 
+
+- **Resuming** (`--resume`): continues an interrupted training run from its checkpoint.
+- **Pretraining** (`--pretrained`): uses a previously trained model as the starting point for training in another scenario.
+
+## Evaluation (`evaluate.py`)
+
 ```bash
 python evaluate.py --agent ppo  --model models/ppo-new-model/best.zip --scenario 1
 python evaluate.py --agent neat --model models/neat-new-model/best.pkl --scenario 1 --render 4x
 ```
- 
-| Opção | Descrição |
+
+| Option | Description |
 |---|---|
-| `--agent [ppo, dqn, neat]` | Algoritmo do modelo |
-| `--scenario [1, 2, 3, 4]` | Cenário |
-| `--model ARQUIVO` | Modelo (`best.zip`/`best.pkl` ou `last.zip`/`last.pkl`) |
-| `--max-steps` | Limite de passos por partida (padrão: 36 mil passos = 10 minutos simulados) |
-| `--render [normal\|2x\|4x\|8x]` | Visualização gráfica da avaliação (velocidade padrão: 2x) |
- 
-## Experimentos
- 
+| `--agent [ppo, dqn, neat]` | Model algorithm |
+| `--scenario [1, 2, 3, 4]` | Scenario |
+| `--model FILE` | Model (`best.zip`/`best.pkl` or `last.zip`/`last.pkl`) |
+| `--max-steps` | Step limit per game (default: 36 thousand steps = 10 simulated minutes) |
+| `--render [normal\|2x\|4x\|8x]` | Graphical display of the evaluation (default speed: 2x) |
+
+## Experiments
+
 ```bash
 python scripts/run_experiments.py
 python scripts/run_rewards.py
 ```
- 
-- `run_experiments.py`: executa o treinamento e a avaliação dos algoritmos NEAT, DQN e PPO nos quatro cenários, utilizando as configurações padrão.
-- `run_rewards.py`: executa o treinamento e a avaliação dos algoritmos DQN e PPO nos quatro cenários, utilizando cada uma das funções de recompensa definidas em `src/training/rewards.py` e as configurações padrão.
-## Resultados e arquivos gerados
- 
-Em cada pasta de modelo:
- 
-| Arquivo | Conteúdo |
+
+- `run_experiments.py`: trains and evaluates NEAT, DQN and PPO in the four scenarios with the default settings.
+- `run_rewards.py`: trains and evaluates DQN and PPO in the four scenarios with each reward function defined in `src/training/rewards.py` and the default settings.
+
+## Results and generated files
+
+In each model folder:
+
+| File | Contents |
 |---|---|
-| `best.zip` / `best.pkl` | Melhor modelo do treino |
-| `last.zip` / `last.pkl` | Modelo final de PPO/DQN ou melhor indivíduo da última geração do NEAT |
-| `training_episodes.json` | Partidas de treinamento |
-| `best_training.json` | Recorde de pontuação no treino |
-| `training_result.json` | Resultado do treinamento |
-| `run.json` | Configuração, sementes e versões |
-| `effective_neat_config.txt` | Configuração do NEAT efetivamente usada |
-| `checkpoint/` | Snapshots usados por `--resume` |
-| `replay_buffer.pkl` | Checkpoints do RL |
-| `neat-checkpoint-*` | Checkpoints do NEAT |
- 
+| `best.zip` / `best.pkl` | Best model from training |
+| `last.zip` / `last.pkl` | Final PPO/DQN model or best individual of NEAT's last generation |
+| `training_episodes.json` | Training games |
+| `best_training.json` | Best training score |
+| `training_result.json` | Training result |
+| `run.json` | Configuration, seeds and versions |
+| `effective_neat_config.txt` | NEAT configuration actually used |
+| `checkpoint/` | Snapshots used by `--resume` |
+| `replay_buffer.pkl` | RL checkpoints |
+| `neat-checkpoint-*` | NEAT checkpoints |
+
 ### Logs
- 
-Os resultados e registros de execução dos processos de treinamento e avaliação são armazenados em `results/logs/`. Durante a execução, o terminal exibe apenas o caminho do arquivo de log correspondente. Para acompanhar os logs em tempo real, utilize:
- 
+
+Results and execution logs from training and evaluation are stored in `results/logs/`. While running, the terminal only shows the path of the corresponding log file. To follow the logs in real time, use:
+
 ```bash
-tail -f results/logs/<arquivo>.log
+tail -f results/logs/<file>.log
 ```
